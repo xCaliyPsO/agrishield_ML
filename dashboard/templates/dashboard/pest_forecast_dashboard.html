@@ -1,0 +1,250 @@
+{% extends "dashboard/base.html" %}
+
+{% block title %}Weekly Pest Forecast - AgriShield{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h1 class="page-title" style="color: white; margin: 0;">
+            <i class="fas fa-chart-line"></i> Weekly Pest Forecast
+        </h1>
+        <p class="text-white mb-0">7-Day Predictive Outlook: {{ week_range }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'forecasting:generate_forecast' %}" class="btn btn-success">
+            <i class="fas fa-sync-alt"></i> Update Forecast
+        </a>
+    </div>
+</div>
+
+<!-- Weather Card -->
+{% if weather %}
+<div class="weather-card">
+    <h4 class="mb-3"><i class="fas fa-cloud-sun"></i> Current Weather Conditions</h4>
+    <p class="mb-0" style="opacity: 0.9; font-size: 0.9rem;">
+        <i class="fas fa-calendar-alt"></i> Updated: {{ weather.timestamp|date:"l, F d, Y g:i A" }}
+    </p>
+    <div class="row mt-4">
+        <div class="col-md-3 col-6 mb-3">
+            <div class="stat-card">
+                <i class="fas fa-temperature-high fa-2x"></i>
+                <div class="stat-value">{{ weather.temperature|floatformat:1 }}°C</div>
+                <div class="stat-label">Temperature</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="stat-card">
+                <i class="fas fa-tint fa-2x"></i>
+                <div class="stat-value">{{ weather.humidity|floatformat:0 }}%</div>
+                <div class="stat-label">Humidity</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="stat-card">
+                <i class="fas fa-cloud-rain fa-2x"></i>
+                <div class="stat-value">{{ weather.rainfall_1h|floatformat:1 }}mm</div>
+                <div class="stat-label">Rainfall</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="stat-card">
+                <i class="fas fa-wind fa-2x"></i>
+                <div class="stat-value">{{ weather.wind_speed|floatformat:1 }}m/s</div>
+                <div class="stat-label">Wind Speed</div>
+            </div>
+        </div>
+    </div>
+    <div class="mt-3 text-center">
+        <p class="mb-0"><i class="fas fa-info-circle"></i> {{ weather.weather_description }}</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Today's Pest Risks -->
+<div class="forecast-card">
+    <h4 class="mb-3"><i class="fas fa-bug"></i> Today's Pest Risk</h4>
+    <p class="text-muted">Current day forecast within this week's analysis</p>
+    
+    <div class="row mt-4">
+        {% if today_forecasts %}
+            {% for forecast in today_forecasts %}
+            <div class="col-md-6 mb-3">
+                <div class="pest-risk-card risk-{{ forecast.risk_level }}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-1">
+                                <i class="fas fa-spider"></i> 
+                                {{ forecast.get_pest_type_display }}
+                            </h5>
+                            <p class="text-muted mb-2">Risk Score: {{ forecast.risk_score }}</p>
+                        </div>
+                        <div>
+                            <span class="risk-badge risk-badge-{{ forecast.risk_level }}">
+                                {{ forecast.risk_level|upper }}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <div class="progress" style="height: 10px;">
+                            <div class="progress-bar bg-{% if forecast.risk_level == 'high' %}danger{% elif forecast.risk_level == 'medium' %}warning{% else %}success{% endif %}" 
+                                 role="progressbar" 
+                                 style="width: {{ forecast.risk_score|floatformat:0|add:'00' }}%">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i>
+                            {% if forecast.risk_level == 'high' %}
+                                Immediate action recommended - Monitor fields closely
+                            {% elif forecast.risk_level == 'medium' %}
+                                Regular monitoring recommended
+                            {% else %}
+                                Low risk - Continue normal operations
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12">
+                <div class="alert alert-info">
+                    <i class="fas fa-exclamation-circle"></i> No forecast data available. 
+                    <a href="{% url 'forecasting:generate_forecast' %}">Generate forecast now</a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 7-Day Forecast Timeline -->
+{% if forecasts_by_date %}
+<div class="forecast-card">
+    <h4 class="mb-3"><i class="fas fa-calendar-week"></i> Weekly Forecast Timeline</h4>
+    <p class="text-muted">Next 7 Days Pest Risk Predictions ({{ week_range }})</p>
+    
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Weather</th>
+                    <th>High Risk Pests</th>
+                    <th>Overall Risk</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for date, day_forecasts in forecasts_by_date.items %}
+                <tr>
+                    <td><strong>{{ date }}</strong></td>
+                    <td>
+                        <small>
+                            🌡️ {{ day_forecasts.0.weather_temperature|floatformat:1 }}°C<br>
+                            💧 {{ day_forecasts.0.weather_humidity|floatformat:0 }}%
+                        </small>
+                    </td>
+                    <td>
+                        {% for forecast in day_forecasts %}
+                            {% if forecast.risk_level == 'high' %}
+                                <span class="badge bg-danger me-1">{{ forecast.get_pest_type_display }}</span>
+                            {% endif %}
+                        {% empty %}
+                            <span class="badge bg-success">Low-Medium</span>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        {% with avg_risk=day_forecasts|length %}
+                            {% if avg_risk >= 0.7 %}
+                                <span class="badge bg-danger">HIGH</span>
+                            {% elif avg_risk >= 0.4 %}
+                                <span class="badge bg-warning text-dark">MEDIUM</span>
+                            {% else %}
+                                <span class="badge bg-success">LOW</span>
+                            {% endif %}
+                        {% endwith %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Weekly Summary Stats -->
+<div class="forecast-card">
+    <h4 class="mb-3"><i class="fas fa-chart-bar"></i> Weekly Risk Summary</h4>
+    <p class="text-muted">Overall pest risk assessment for the week</p>
+    
+    <div class="row mt-3">
+        <div class="col-md-3 col-6 mb-3">
+            <div class="text-center p-3 bg-light rounded">
+                <h2 class="text-{% if overall_week_risk == 'high' %}danger{% elif overall_week_risk == 'medium' %}warning{% else %}success{% endif %}">
+                    {{ overall_week_risk|upper }}
+                </h2>
+                <p class="text-muted mb-0">Overall Week Risk</p>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="text-center p-3 bg-danger bg-opacity-10 rounded">
+                <h2 class="text-danger">{{ high_risk_days }}</h2>
+                <p class="text-muted mb-0">High Risk Days</p>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="text-center p-3 bg-warning bg-opacity-10 rounded">
+                <h2 class="text-warning">{{ medium_risk_days }}</h2>
+                <p class="text-muted mb-0">Medium Risk Days</p>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+            <div class="text-center p-3 bg-success bg-opacity-10 rounded">
+                <h2 class="text-success">{{ low_risk_days }}</h2>
+                <p class="text-muted mb-0">Low Risk Days</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recommendations -->
+<div class="forecast-card">
+    <h4 class="mb-3"><i class="fas fa-lightbulb"></i> Weekly Recommendations</h4>
+    <p class="text-muted">Action items for this week based on forecast and weather conditions</p>
+    <ul class="list-group">
+        {% if weather %}
+            {% if weather.humidity >= 75 %}
+            <li class="list-group-item">
+                <i class="fas fa-check-circle text-success"></i>
+                High humidity detected - Ensure proper field drainage to reduce pest breeding
+            </li>
+            {% endif %}
+            
+            {% if weather.temperature >= 28 %}
+            <li class="list-group-item">
+                <i class="fas fa-check-circle text-success"></i>
+                Warm temperatures favor pest activity - Increase monitoring frequency
+            </li>
+            {% endif %}
+        {% endif %}
+        
+        <li class="list-group-item">
+            <i class="fas fa-check-circle text-success"></i>
+            Conduct daily field inspections for early pest detection
+        </li>
+        
+        <li class="list-group-item">
+            <i class="fas fa-check-circle text-success"></i>
+            Maintain field sanitation and remove crop debris
+        </li>
+        
+        <li class="list-group-item">
+            <i class="fas fa-check-circle text-success"></i>
+            Consider biological control methods before chemical treatments
+        </li>
+    </ul>
+</div>
+{% endblock %}
+
